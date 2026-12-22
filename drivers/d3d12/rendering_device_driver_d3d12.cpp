@@ -30,6 +30,8 @@
 
 #include "rendering_device_driver_d3d12.h"
 
+#include "fsr4_d3d12.h"
+
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/os/os.h"
@@ -2813,6 +2815,39 @@ void RenderingDeviceDriverD3D12::command_buffer_end(CommandBufferID p_cmd_buffer
 	HRESULT res = cmd_buf_info->cmd_list->Close();
 
 	ERR_FAIL_COND_MSG(!SUCCEEDED(res), "Close failed with error " + vformat("0x%08ux", (uint64_t)res) + ".");
+	cmd_buf_info->graphics_pso = nullptr;
+	cmd_buf_info->graphics_root_signature_crc = 0;
+	cmd_buf_info->compute_pso = nullptr;
+	cmd_buf_info->compute_root_signature_crc = 0;
+	cmd_buf_info->pending_dyn_params = true;
+	cmd_buf_info->descriptor_heaps_set = false;
+}
+
+ID3D12GraphicsCommandList *RenderingDeviceDriverD3D12::external_work_begin(CommandBufferID p_cmd_buffer, VectorView<TextureID> p_inputs, TextureID p_output) {
+	CommandBufferInfo *cmd_buf_info = (CommandBufferInfo *)p_cmd_buffer.id;
+
+	// With enhanced barriers the rendering graph has already transitioned the textures.
+	if (!barrier_capabilities.enhanced_barriers_supported) {
+		auto transition = [&](TextureID p_texture, D3D12_RESOURCE_STATES p_state) {
+			TextureInfo *tex_info = (TextureInfo *)p_texture.id;
+			if (tex_info->main_texture) {
+				tex_info = tex_info->main_texture;
+			}
+			_resource_transition_batch(cmd_buf_info, tex_info, 0, format_get_plane_count(tex_info->format), p_state);
+		};
+
+		for (uint32_t i = 0; i < p_inputs.size(); i++) {
+			transition(p_inputs[i], D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
+		}
+		transition(p_output, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+		_resource_transitions_flush(cmd_buf_info);
+	}
+
+	return cmd_buf_info->cmd_list.Get();
+}
+
+void RenderingDeviceDriverD3D12::external_work_end(CommandBufferID p_cmd_buffer) {
+	CommandBufferInfo *cmd_buf_info = (CommandBufferInfo *)p_cmd_buffer.id;
 	cmd_buf_info->graphics_pso = nullptr;
 	cmd_buf_info->graphics_root_signature_crc = 0;
 	cmd_buf_info->compute_pso = nullptr;
@@ -6188,6 +6223,7 @@ RenderingDeviceDriverD3D12::RenderingDeviceDriverD3D12(RenderingContextDriverD3D
 }
 
 RenderingDeviceDriverD3D12::~RenderingDeviceDriverD3D12() {
+	fsr4_d3d12_unregister();
 	rtv_descriptor_heap_pool.free(null_rtv_alloc);
 
 	{
@@ -6695,6 +6731,8 @@ Error RenderingDeviceDriverD3D12::initialize(uint32_t p_device_index, uint32_t p
 
 	err = _initialize_command_signatures();
 	ERR_FAIL_COND_V(err != OK, ERR_CANT_CREATE);
+
+	fsr4_d3d12_register(this, device.Get());
 
 	return OK;
 }

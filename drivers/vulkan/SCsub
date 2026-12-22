@@ -62,13 +62,10 @@ env_thirdparty_respirv.Prepend(CPPPATH=[thirdparty_spirv_headers_dir + "/include
 env_thirdparty_respirv.disable_warnings()
 thirdparty_sources_respirv = [thirdparty_respirv_dir + "/re-spirv.cpp"]
 env_thirdparty_respirv.add_source_files(thirdparty_obj, thirdparty_sources_respirv)
+# Godot source files
+driver_obj = []
 
 env.drivers_sources += thirdparty_obj
-
-
-# Godot source files
-
-driver_obj = []
 
 env.add_source_files(driver_obj, "*.cpp")
 env.drivers_sources += driver_obj
