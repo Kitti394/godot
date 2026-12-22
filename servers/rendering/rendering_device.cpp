@@ -8983,6 +8983,13 @@ void RenderingDevice::capture_timestamp(const String &p_name) {
 	frames[frame].timestamp_count++;
 }
 
+RDD::TextureID RenderingDevice::texture_get_driver_id(RID p_texture) {
+	ERR_RENDER_THREAD_GUARD_V(RDD::TextureID());
+	Texture *texture = texture_owner.get_or_null(p_texture);
+	ERR_FAIL_NULL_V(texture, RDD::TextureID());
+	return texture->driver_id;
+}
+
 uint64_t RenderingDevice::get_driver_resource(DriverResource p_resource, RID p_rid, uint64_t p_index) {
 	ERR_RENDER_THREAD_GUARD_V(0);
 

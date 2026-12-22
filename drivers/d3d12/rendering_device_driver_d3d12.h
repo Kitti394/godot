@@ -537,6 +537,10 @@ private:
 	};
 
 public:
+	// Hand the command list to an external library (FSR 4) from a driver callback.
+	ID3D12GraphicsCommandList *external_work_begin(CommandBufferID p_cmd_buffer, VectorView<TextureID> p_inputs, TextureID p_output);
+	void external_work_end(CommandBufferID p_cmd_buffer);
+
 	virtual CommandBufferID command_buffer_create(CommandPoolID p_cmd_pool) override final;
 	virtual bool command_buffer_begin(CommandBufferID p_cmd_buffer) override final;
 	virtual bool command_buffer_begin_secondary(CommandBufferID p_cmd_buffer, RenderPassID p_render_pass, uint32_t p_subpass, FramebufferID p_framebuffer) override final;

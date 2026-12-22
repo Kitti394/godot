@@ -322,6 +322,7 @@ public:
 	};
 
 	Error driver_callback_add(RDD::DriverCallback p_callback, void *p_userdata, VectorView<CallbackResource> p_resources);
+	RDD::TextureID texture_get_driver_id(RID p_texture);
 
 	/*****************/
 	/**** TEXTURE ****/
